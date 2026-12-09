@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+server/drissmap-api
+client/node_modules/
+client/dist/
+uploads/*
+!uploads/.gitkeep

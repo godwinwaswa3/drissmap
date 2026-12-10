@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"drissmap/server/internal/database"
+	"drissmap/server/internal/handlers"
 )
 
 func respond(w http.ResponseWriter, status int, data any) {
@@ -29,6 +30,9 @@ func main() {
 		port = "3000"
 	}
 
+	propertyHandler := &handlers.PropertyHandler{DB: db}
+	authHandler := &handlers.AuthHandler{DB: db}
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
@@ -37,7 +41,7 @@ func main() {
 
 		if err := db.PingContext(ctx); err != nil {
 			respond(w, http.StatusServiceUnavailable, map[string]any{
-				"success": false,
+				"success":  false,
 				"database": "disconnected",
 			})
 			return
@@ -51,6 +55,17 @@ func main() {
 			"timestamp": time.Now().UTC(),
 		})
 	})
+
+	mux.HandleFunc("GET /api/properties", propertyHandler.List)
+	mux.HandleFunc("GET /api/properties/{id}", propertyHandler.Get)
+
+	mux.HandleFunc("POST /api/auth/register", authHandler.Register)
+
+	mux.HandleFunc("POST /api/auth/login", authHandler.Login)
+	mux.Handle("GET /api/auth/me",
+		authHandler.RequireAuth(http.HandlerFunc(authHandler.Me)))
+	mux.Handle("POST /api/auth/logout",
+		authHandler.RequireAuth(http.HandlerFunc(authHandler.Logout)))
 
 	server := &http.Server{
 		Addr:              ":" + port,
